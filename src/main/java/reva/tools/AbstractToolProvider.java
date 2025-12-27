@@ -32,11 +32,12 @@ import ghidra.program.model.symbol.SymbolTable;
 import ghidra.util.Msg;
 import reva.util.AddressUtil;
 import reva.util.RevaToolLogger;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import reva.plugin.RevaProgramManager;
 import reva.util.ProgramLookupUtil;
-import io.modelcontextprotocol.server.McpSyncServer;
+import io.modelcontextprotocol.server.McpStatelessSyncServer;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.Content;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
@@ -49,14 +50,14 @@ import io.modelcontextprotocol.spec.McpSchema.JsonSchema;
  */
 public abstract class AbstractToolProvider implements ToolProvider {
     protected static final ObjectMapper JSON = new ObjectMapper();
-    protected final McpSyncServer server;
+    protected final McpStatelessSyncServer server;
     protected final List<Tool> registeredTools = new ArrayList<>();
 
     /**
      * Constructor
      * @param server The MCP server to register tools with
      */
-    public AbstractToolProvider(McpSyncServer server) {
+    public AbstractToolProvider(McpStatelessSyncServer server) {
         this.server = server;
     }
 
@@ -135,10 +136,10 @@ public abstract class AbstractToolProvider implements ToolProvider {
      * @param tool The tool to register
      * @param handler The handler function for the tool
      */
-    protected void registerTool(Tool tool, java.util.function.BiFunction<io.modelcontextprotocol.server.McpSyncServerExchange, CallToolRequest, McpSchema.CallToolResult> handler) {
+    protected void registerTool(Tool tool, java.util.function.BiFunction<McpTransportContext, CallToolRequest, McpSchema.CallToolResult> handler) {
         // Wrap the handler with safe execution and logging
-        java.util.function.BiFunction<io.modelcontextprotocol.server.McpSyncServerExchange, CallToolRequest, McpSchema.CallToolResult> safeHandler =
-            (exchange, request) -> {
+        java.util.function.BiFunction<McpTransportContext, CallToolRequest, McpSchema.CallToolResult> safeHandler =
+            (context, request) -> {
                 String requestId = RevaToolLogger.generateRequestId();
                 long startTime = System.currentTimeMillis();
 
@@ -150,7 +151,7 @@ public abstract class AbstractToolProvider implements ToolProvider {
                     requestId, tool.name()));
 
                 try {
-                    McpSchema.CallToolResult result = handler.apply(exchange, request);
+                    McpSchema.CallToolResult result = handler.apply(context, request);
 
                     // Log response
                     long durationMs = System.currentTimeMillis() - startTime;

@@ -56,8 +56,7 @@ import ghidra.plugins.importer.batch.BatchGroupLoadSpec;
 import ghidra.plugins.importer.batch.BatchInfo;
 import ghidra.app.util.bin.ByteProvider;
 import ghidra.framework.store.local.LocalFileSystem;
-import io.modelcontextprotocol.server.McpSyncServer;
-import io.modelcontextprotocol.server.McpSyncServerExchange;
+import io.modelcontextprotocol.server.McpStatelessSyncServer;
 import io.modelcontextprotocol.spec.McpSchema;
 import reva.debug.DebugCaptureService;
 import reva.plugin.RevaProgramManager;
@@ -79,7 +78,7 @@ public class ProjectToolProvider extends AbstractToolProvider {
      * @param server The MCP server
      * @param headlessMode True if running in headless mode (no GUI context)
      */
-    public ProjectToolProvider(McpSyncServer server, boolean headlessMode) {
+    public ProjectToolProvider(McpStatelessSyncServer server, boolean headlessMode) {
         super(server);
         this.headlessMode = headlessMode;
     }
@@ -905,12 +904,8 @@ public class ProjectToolProvider extends AbstractToolProvider {
                 int processedFiles = 0;
                 String progressToken = "import-" + System.currentTimeMillis();
 
-                // Send initial progress notification
-                if (exchange != null) {
-                    exchange.progressNotification(new McpSchema.ProgressNotification(
-                        progressToken, 0.0, (double) totalFiles,
-                        "Starting import of " + totalFiles + " file(s) from " + path + "..."));
-                }
+                // Progress tracking (stateless transport doesn't support progress notifications)
+                Msg.info(this, "Starting import of " + totalFiles + " file(s) from " + path + "...");
 
                 // Custom import loop - replaces ImportBatchTask to capture actual imported files
                 int enabledGroups = 0;
@@ -1008,15 +1003,10 @@ public class ProjectToolProvider extends AbstractToolProvider {
                                     Msg.info(this, "Imported: " + config.getFSRL() + " -> " + savedFile.getPathname());
                                 }
 
-                                // Track progress per source file and send notification
+                                // Track progress per source file
                                 processedFiles++;
-                                if (exchange != null) {
-                                    // Progress tracks source files, but message shows total imported files
-                                    String progressMsg = String.format("Processed %d/%d sources (%d files imported): %s",
-                                        processedFiles, totalFiles, importedDomainFiles.size(), config.getPreferredFileName());
-                                    exchange.progressNotification(new McpSchema.ProgressNotification(
-                                        progressToken, (double) processedFiles, (double) totalFiles, progressMsg));
-                                }
+                                Msg.info(this, String.format("Processed %d/%d sources (%d files imported): %s",
+                                    processedFiles, totalFiles, importedDomainFiles.size(), config.getPreferredFileName()));
 
                                 if (log.hasMessages()) {
                                     Msg.info(this, "Import log for " + config.getFSRL() + ": " + log.toString());
@@ -1213,12 +1203,8 @@ public class ProjectToolProvider extends AbstractToolProvider {
                 }
                 result.put("message", message + ".");
 
-                // Send final progress notification
-                if (exchange != null) {
-                    exchange.progressNotification(new McpSchema.ProgressNotification(
-                        progressToken, (double) totalFiles, (double) totalFiles,
-                        message + "."));
-                }
+                // Log completion
+                Msg.info(this, message + ".");
 
                 return createJsonResult(result);
 
